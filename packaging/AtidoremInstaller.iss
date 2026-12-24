@@ -1,0 +1,61 @@
+﻿#pragma codepage 65001
+
+#define AppName "Atidorem"
+#define AppVersion "0.1.0"
+#define AppPublisher "Atidorem"
+#define AppExeName "Atidorem.exe"
+
+[Setup]
+AppId={{A2762AEE-946D-4719-A6BF-902457493841}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppVerName={#AppName} {#AppVersion}
+AppPublisher={#AppPublisher}
+VersionInfoVersion=0.1.0.0
+VersionInfoProductName={#AppName}
+VersionInfoDescription={#AppName} 安装程序
+VersionInfoCompany={#AppPublisher}
+DefaultDirName={localappdata}\Programs\Atidorem
+DefaultGroupName={#AppName}
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+AllowNoIcons=yes
+OutputDir=..\release
+OutputBaseFilename=AtidoremSetup-0.1.0
+SetupIconFile=..\atidorem\assets\icon.ico
+UninstallDisplayIcon={app}\{#AppExeName}
+UninstallDisplayName={#AppName}
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+SetupLogging=yes
+CloseApplications=yes
+RestartApplications=no
+LanguageDetectionMethod=none
+ShowLanguageDialog=no
+
+[Languages]
+Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加图标："
+
+[Files]
+Source: "..\release_build\onedir\dist\Atidorem\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\USER_GUIDE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\atidorem\assets\icon.ico"; DestDir: "{app}"; DestName: "Atidorem.ico"; Flags: ignoreversion
+Source: "..\LICENSES\*"; DestDir: "{app}\LICENSES"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\Atidorem.ico"; WorkingDir: "{app}"
+Name: "{group}\使用说明"; Filename: "{app}\USER_GUIDE.txt"
+Name: "{group}\第三方许可"; Filename: "{app}\THIRD_PARTY_NOTICES.txt"
+Name: "{group}\卸载 {#AppName}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\Atidorem.ico"; WorkingDir: "{app}"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\{#AppExeName}"; Description: "启动 {#AppName}"; Flags: nowait postinstall skipifsilent
