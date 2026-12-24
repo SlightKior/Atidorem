@@ -3,6 +3,8 @@
 日期：2026-12-24
 环境：Windows，PySide6 6.12.1 / Qt 6.14 Chromium，Microsoft Edge WebView2 Runtime 159.0.4402.78，Python 3.13。
 
+> 历史记录：本文描述 v0.1 的独立媒体辅助窗口。v0.2 已把相同 WebView2 音频路径改为主窗口内的 CoreWebView2Controller 原生子窗口，独立窗口已移除；v0.2 设计见 [DESIGN_V0.2.md](DESIGN_V0.2.md)。
+
 ## 结论
 
 Atidorem v0.1 的媒体路线可行，采用 **Edge WebView2 + 页面内 WebAudio**。音乐部分完整继承 Merodita 2.15 的离线渲染链路；媒体部分是独立的实时实验链路。

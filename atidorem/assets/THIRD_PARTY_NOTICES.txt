@@ -1,4 +1,4 @@
-Atidorem 0.1.0
+Atidorem 0.2.0
 Third-party notices and license information
 ==================================================
 
@@ -57,10 +57,12 @@ Python                  PSF-2.0             LICENSES/Python-PSF.txt
 Earlier versions used Mutagen for reading song tags. That dependency has been
 removed; song metadata and embedded covers are now read by tinytag.
 
-pywebview and WebView2 media helper
------------------------------------
-The optional Atidorem Media window uses pywebview to host Microsoft Edge
-WebView2. pywebview is BSD-3-Clause (LICENSES/pywebview-BSD-3-Clause.txt).
+pywebview and WebView2 media host
+---------------------------------
+Atidorem's embedded media page loads Microsoft Edge WebView2 through
+pywebview's Edge SDK assemblies and hosts CoreWebView2Controller directly as
+a native child of the Qt main window. pywebview is BSD-3-Clause
+(LICENSES/pywebview-BSD-3-Clause.txt).
 Its Windows bridge uses pythonnet and clr-loader (MIT; see LICENSES).
 Bottle is MIT and is used by pywebview's local web server support.
 Microsoft Edge WebView2 Runtime is a separate Microsoft component already

@@ -13,16 +13,16 @@ DEFAULT_FONT_SIZE = 13
 MIN_FONT_SIZE = 9
 MAX_FONT_SIZE = 16
 
-DEFAULT_THEME = "blue"
+DEFAULT_THEME = "purple"
 THEME_OPTIONS = [
-    ("blue", "海蓝（默认）"),
+    ("purple", "星云紫（默认）"),
+    ("blue", "海蓝"),
     ("red", "酒红"),
     ("orange", "暖橙"),
     ("yellow", "奶油黄"),
     ("green", "鼠尾草绿"),
     ("cyan", "墨青"),
     ("indigo", "午夜靛"),
-    ("purple", "香芋紫"),
     ("gray", "炭灰"),
 ]
 
@@ -74,7 +74,7 @@ _THEME_BASES = {
     "green": ("#163828", "#2A5E45", "#3E8563", "#84B89E"),
     "cyan": ("#13363B", "#225D66", "#33838F", "#7EB8C0"),
     "indigo": ("#1D214A", "#31397A", "#4A54A6", "#8C94CF"),
-    "purple": ("#331B42", "#55316B", "#784A94", "#B091C4"),
+    "purple": ("#2B1742", "#492866", "#7444AE", "#C2A4F2"),
     "gray": ("#181A1C", "#3A3E42", "#686E75", "#B2B8BE"),
 }
 
@@ -385,6 +385,66 @@ QFrame#MediaToolbar {
 QLabel#MediaStatus {
     color: #A9C0DA;
     padding: 3px 10px;
+}
+QWidget#MediaPage {
+    background: #0B1B2B;
+}
+QPushButton#ModeTab {
+    background: transparent;
+    color: #A9C0DA;
+    border: 1px solid transparent;
+    border-radius: 17px;
+    padding: 7px 22px;
+    font-size: 14px;
+    font-weight: 600;
+}
+QPushButton#ModeTab:hover {
+    background: #142B43;
+    color: #F4F8FC;
+}
+QPushButton#ModeTab:checked {
+    background: #3A6BAA;
+    color: #F4F8FC;
+    border-color: #7C9CC0;
+}
+QPushButton#MediaToolButton {
+    background: #1A3550;
+    color: #F4F8FC;
+    border: 1px solid #2D5A7C;
+    border-radius: 16px;
+    min-width: 32px;
+    max-width: 32px;
+    min-height: 32px;
+    max-height: 32px;
+    padding: 0;
+    font-size: 16px;
+}
+QPushButton#MediaToolButton:hover {
+    background: #2D5A7C;
+}
+QLineEdit#MediaAddress {
+    background: #F4F8FC;
+    color: #10263A;
+    border: 1px solid #3A6BAA;
+    border-radius: 16px;
+    padding: 7px 14px;
+    min-height: 30px;
+    selection-background-color: #7C9CC0;
+}
+QPushButton#MediaChip {
+    background: #1A3550;
+    color: #F4F8FC;
+    border: 1px solid #3A6BAA;
+    border-radius: 16px;
+    padding: 6px 14px;
+}
+QPushButton#MediaChip:hover {
+    background: #2D5A7C;
+}
+QCheckBox#MediaEffectCheck {
+    color: #F4F8FC;
+    spacing: 6px;
+    padding: 0 4px;
 }
 QLabel#Brand {
     color: #F4F8FC;

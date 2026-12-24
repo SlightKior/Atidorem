@@ -1,7 +1,7 @@
 ﻿#pragma codepage 65001
 
 #define AppName "Atidorem"
-#define AppVersion "0.1.0"
+#define AppVersion "0.2.0"
 #define AppPublisher "Atidorem"
 #define AppExeName "Atidorem.exe"
 
@@ -11,7 +11,7 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppPublisher}
-VersionInfoVersion=0.1.0.0
+VersionInfoVersion=0.2.0.0
 VersionInfoProductName={#AppName}
 VersionInfoDescription={#AppName} 安装程序
 VersionInfoCompany={#AppPublisher}
@@ -21,7 +21,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 AllowNoIcons=yes
 OutputDir=..\release
-OutputBaseFilename=AtidoremSetup-0.1.0
+OutputBaseFilename=AtidoremSetup-0.2.0
 SetupIconFile=..\atidorem\assets\icon.ico
 UninstallDisplayIcon={app}\{#AppExeName}
 UninstallDisplayName={#AppName}

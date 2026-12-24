@@ -5,9 +5,7 @@ from __future__ import annotations
 import ctypes
 import json
 import logging
-import os
 import random
-import subprocess
 import sys
 from collections import OrderedDict
 from ctypes import wintypes
@@ -23,7 +21,7 @@ from PySide6.QtCore import (
     Qt,
     QTimer,
 )
-from PySide6.QtGui import QAction, QCursor, QKeySequence, QPainterPath, QRegion, QShortcut
+from PySide6.QtGui import QAction, QCursor, QKeySequence, QPainterPath, QPixmap, QRegion, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -44,6 +42,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSlider,
     QSpinBox,
+    QStackedWidget,
     QSystemTrayIcon,
     QVBoxLayout,
     QWidget,
@@ -62,7 +61,7 @@ from ..default_cover import ensure_default_cover, set_default_cover
 from ..library import LibraryService
 from ..curves import CurveData, load_curve_file
 from ..models import Headphone, Playlist, Scene, SegmentDraft, Track
-from ..paths import AppPaths
+from ..paths import AppPaths, package_asset
 from ..player import (
     AudioDeviceError,
     OutputDevice,
@@ -88,6 +87,7 @@ from .crossfeed_dialog import CrossfeedDialog
 from .dialogs import CurveCompareDialog
 from .effect_button import EffectButton
 from .library_dialog import LibraryDialog, choose_open_files
+from .media_page import MediaBrowserPage
 from .manual_eq_panel import ManualEqPanel
 from .pick_dialogs import HeadphonePickerDialog, SongPickerDialog
 from .reverb_dialog import ReverbDialog
@@ -170,6 +170,7 @@ class MainWindow(QMainWindow):
         self._quitting = False
         self._resources_closed = False
         self._fullscreen_restore_maximized = False
+        self._fullscreen_by_page = False
 
         self.player = PlaybackEngine()
         self._updating_ui = False
@@ -182,6 +183,8 @@ class MainWindow(QMainWindow):
         self._favorites_only = False
         left_mode = str(self.settings.value("ui/left_mode", "library") or "library")
         self._left_mode = left_mode if left_mode in {key for key, _ in LEFT_MODES} else "library"
+        main_mode = str(self.settings.value("ui/main_mode", "bilibili") or "bilibili")
+        self._main_mode = main_mode if main_mode in {"music", "bilibili"} else "bilibili"
         sort_key = str(self.settings.value("ui/library_sort", "added_desc") or "added_desc")
         self._library_sort = sort_key if sort_key in {key for key, _ in LIBRARY_SORTS} else "added_desc"
         self._play_counted = False
@@ -275,6 +278,9 @@ class MainWindow(QMainWindow):
         outer.setSpacing(0)
         self.topbar = self._build_topbar()
         outer.addWidget(self.topbar)
+        self.page_stack = QStackedWidget()
+        self.page_stack.setObjectName("MainStack")
+        outer.addWidget(self.page_stack, 1)
 
         body = QWidget()
         body_layout = QHBoxLayout(body)
@@ -301,7 +307,68 @@ class MainWindow(QMainWindow):
         holder_layout.setSpacing(0)
         holder_layout.addWidget(self.sidebar)
         body_layout.addWidget(self.sidebar_holder, 0)
-        outer.addWidget(body, 1)
+        self.music_page = QWidget()
+        music_layout = QVBoxLayout(self.music_page)
+        music_layout.setContentsMargins(0, 0, 0, 0)
+        music_layout.setSpacing(0)
+        music_layout.addWidget(body)
+        self.page_stack.addWidget(self.music_page)
+
+        self.media_page = MediaBrowserPage(
+            self.paths,
+            config_provider=self._media_audio_config,
+            fullscreen_callback=self._on_web_fullscreen,
+            parent=self,
+        )
+        self.page_stack.addWidget(self.media_page)
+        self.media_page.web.web_message.connect(self._on_web_message)
+        self._set_main_mode(self._main_mode, persist=False)
+
+    def _set_main_mode(self, mode: str, *, persist: bool = True) -> None:
+        if mode not in {"music", "bilibili"}:
+            return
+        self._main_mode = mode
+        if mode == "bilibili":
+            if self.player.playing:
+                self.player.pause()
+                self._update_play_button()
+                self._update_enabled()
+            self.page_stack.setCurrentWidget(self.media_page)
+            self.media_page.set_active(True)
+            self.media_page.refresh_audio_config()
+        else:
+            self.media_page.pause_video()
+            self.media_page.set_active(False)
+            self.page_stack.setCurrentWidget(self.music_page)
+        self.music_mode_button.setChecked(mode == "music")
+        self.bili_mode_button.setChecked(mode == "bilibili")
+        if hasattr(self, "top_add_button"):
+            self.top_add_button.setVisible(mode == "music")
+            self.top_library_button.setVisible(mode == "music")
+        if hasattr(self, "sidebar_toggle_button"):
+            self.sidebar_toggle_button.setVisible(mode == "music")
+        if persist:
+            self.settings.setValue("ui/main_mode", mode)
+            self.settings.sync()
+
+    def _on_web_fullscreen(self, on: bool | None = None) -> None:
+        if on is None:
+            self._toggle_fullscreen()
+            return
+        if on:
+            if not self.isFullScreen():
+                self._fullscreen_by_page = True
+                self._toggle_fullscreen()
+        elif getattr(self, "_fullscreen_by_page", False):
+            self._fullscreen_by_page = False
+            if self.isFullScreen():
+                self._toggle_fullscreen()
+
+    def _on_web_message(self, message: str) -> None:
+        if message == "atidorem-fullscreen-toggle":
+            self._toggle_fullscreen()
+        elif message == "atidorem-fullscreen-exit" and self.isFullScreen():
+            self._exit_fullscreen()
 
     def _build_library_sidebar(self) -> QWidget:
         sidebar = QWidget()
@@ -464,19 +531,47 @@ class MainWindow(QMainWindow):
         topbar.setObjectName("TopBar")
         topbar.setFixedHeight(self._topbar_height())
         layout = QHBoxLayout(topbar)
-        layout.setContentsMargins(22, 9, 10, 9)
-        layout.setSpacing(10)
+        layout.setContentsMargins(16, 9, 10, 9)
+        layout.setSpacing(8)
 
         brand_box = QVBoxLayout()
         brand_box.setContentsMargins(0, 0, 0, 0)
         brand_box.setSpacing(-3)
         brand = QLabel("ATIDOREM")
         brand.setObjectName("Brand")
-        sub = QLabel("云试听")
+        sub = QLabel("耳机工作台")
         sub.setObjectName("BrandSub")
         brand_box.addWidget(brand)
         brand_box.addWidget(sub)
+        icon_path = package_asset("icon.png")
+        if icon_path.exists():
+            icon_label = QLabel()
+            icon_label.setFixedSize(40, 40)
+            pixmap = QPixmap(str(icon_path))
+            if not pixmap.isNull():
+                icon_label.setPixmap(
+                    pixmap.scaled(40, 40, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                )
+                layout.addWidget(icon_label)
         layout.addLayout(brand_box)
+        layout.addSpacing(18)
+
+        self.music_mode_button = QPushButton("音乐")
+        self.music_mode_button.setObjectName("ModeTab")
+        self.music_mode_button.setCheckable(True)
+        self.music_mode_button.setAutoExclusive(True)
+        self.music_mode_button.setCursor(Qt.PointingHandCursor)
+        self.music_mode_button.clicked.connect(lambda: self._set_main_mode("music"))
+        layout.addWidget(self.music_mode_button)
+
+        self.bili_mode_button = QPushButton("B站")
+        self.bili_mode_button.setObjectName("ModeTab")
+        self.bili_mode_button.setCheckable(True)
+        self.bili_mode_button.setAutoExclusive(True)
+        self.bili_mode_button.setCursor(Qt.PointingHandCursor)
+        self.bili_mode_button.setToolTip("内嵌 B 站浏览器与本地视频")
+        self.bili_mode_button.clicked.connect(lambda: self._set_main_mode("bilibili"))
+        layout.addWidget(self.bili_mode_button)
         layout.addSpacing(10)
         layout.addStretch(1)
 
@@ -492,11 +587,11 @@ class MainWindow(QMainWindow):
         self.top_library_button.clicked.connect(lambda: self._open_library(0))
         layout.addWidget(self.top_library_button)
 
-        self.top_media_button = QPushButton("视频")
+        self.top_media_button = QPushButton("本地视频")
         self.top_media_button.setObjectName("TopBarButton")
         self.top_media_button.setCursor(Qt.PointingHandCursor)
-        self.top_media_button.setToolTip("打开本地视频或内嵌 B 站浏览器")
-        self.top_media_button.clicked.connect(self._show_media_menu)
+        self.top_media_button.setToolTip("在主窗口内打开本地视频（B 站页面）")
+        self.top_media_button.clicked.connect(self._choose_local_media)
         layout.addWidget(self.top_media_button)
 
         self.top_reverb_button = EffectButton("空间混响")
@@ -1778,6 +1873,8 @@ class MainWindow(QMainWindow):
         self._audio_fx = fx
         save_audio_fx(self.paths.settings_path, self._audio_fx)
         self._update_crossfeed_button()
+        if hasattr(self, "media_page"):
+            self.media_page.refresh_audio_config()
         if self._current_track is not None and self._scene is not None:
             self._request_render()
 
@@ -1863,6 +1960,8 @@ class MainWindow(QMainWindow):
             right_trim_db=float(right_db),
         )
         save_audio_fx(self.paths.settings_path, self._audio_fx)
+        if hasattr(self, "media_page"):
+            self.media_page.refresh_audio_config()
         if self._current_track is not None and self._scene is not None:
             self._request_render()
 
@@ -3232,6 +3331,7 @@ class MainWindow(QMainWindow):
             return
         self._fullscreen_restore_maximized = self.isMaximized()
         self.showFullScreen()
+        self._set_fullscreen_chrome(True)
         self._update_window_buttons()
 
     def _exit_fullscreen(self) -> None:
@@ -3241,22 +3341,18 @@ class MainWindow(QMainWindow):
             self.showMaximized()
         else:
             self.showNormal()
+        self._fullscreen_by_page = False
+        if hasattr(self, "media_page"):
+            self.media_page.web.run_script(
+                "if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); }"
+            )
+        self._set_fullscreen_chrome(False)
         self._update_window_buttons()
 
-    def _show_media_menu(self) -> None:
-        menu = QMenu(self)
-        open_bilibili = menu.addAction("打开 B 站浏览器")
-        open_bilibili.triggered.connect(
-            lambda: self._launch_media_viewer(url="https://www.bilibili.com/")
-        )
-        open_login = menu.addAction("B 站登录")
-        open_login.triggered.connect(
-            lambda: self._launch_media_viewer(url="https://passport.bilibili.com/login")
-        )
-        menu.addSeparator()
-        open_local = menu.addAction("打开本地视频…")
-        open_local.triggered.connect(self._choose_local_media)
-        menu.exec(self.top_media_button.mapToGlobal(self.top_media_button.rect().bottomLeft()))
+    def _set_fullscreen_chrome(self, on: bool) -> None:
+        self.topbar.setVisible(not on)
+        if hasattr(self, "media_page"):
+            self.media_page.set_fullscreen_chrome(on)
 
     def _choose_local_media(self) -> None:
         path, _selected = QFileDialog.getOpenFileName(
@@ -3266,43 +3362,8 @@ class MainWindow(QMainWindow):
             "视频 (*.mp4 *.mkv *.mov *.webm *.m4v *.avi);;所有文件 (*)",
         )
         if path:
-            self._launch_media_viewer(local_path=path)
-
-    def _launch_media_viewer(self, *, url: str = "", local_path: str = "") -> None:
-        if self.player.playing:
-            self.player.pause()
-            self._update_play_button()
-            self._update_enabled()
-        config_path = self.paths.cache_dir / "media_viewer_config.json"
-        try:
-            config_path.write_text(
-                json.dumps(self._media_audio_config(), ensure_ascii=False, separators=(",", ":")),
-                encoding="utf-8",
-            )
-        except Exception as exc:
-            QMessageBox.warning(self, "Atidorem 媒体", f"无法准备视频音效配置：{exc}")
-            return
-        args = ["--config", str(config_path)]
-        if local_path:
-            args += ["--local", local_path]
-        else:
-            args += ["--url", url or "https://www.bilibili.com/"]
-        if getattr(sys, "frozen", False):
-            command = [sys.executable, "--media-viewer", *args]
-            cwd = str(Path(sys.executable).resolve().parent)
-        else:
-            command = [sys.executable, "-m", "atidorem.media_app", *args]
-            cwd = str(Path(__file__).resolve().parents[2])
-        env = os.environ.copy()
-        try:
-            subprocess.Popen(
-                command,
-                cwd=cwd,
-                env=env,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-        except Exception as exc:
-            QMessageBox.warning(self, "Atidorem 媒体", f"无法启动媒体窗口：{exc}")
+            self._set_main_mode("bilibili")
+            self.media_page.navigate(Path(path).resolve().as_uri())
 
     def _media_audio_config(self) -> dict:
         from ..media_audio import build_media_audio_config
@@ -3795,6 +3856,10 @@ class MainWindow(QMainWindow):
             pass
         try:
             self.prefetch_controller.shutdown()
+        except Exception:
+            pass
+        try:
+            self.media_page.shutdown()
         except Exception:
             pass
         if self._tray_icon is not None:

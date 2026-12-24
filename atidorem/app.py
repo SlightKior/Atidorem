@@ -11,6 +11,7 @@ import threading
 from datetime import date
 
 from PySide6.QtGui import QIcon
+from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from . import APP_NAME, APP_USER_MODEL_ID
@@ -67,11 +68,6 @@ def _backup_database(paths: AppPaths, repository: Repository) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv if argv is None else argv)
-    if "--media-viewer" in argv:
-        argv.remove("--media-viewer")
-        from .media_app import main as media_main
-
-        return media_main(argv)
     _set_windows_app_user_model_id()
     app = QApplication(argv)
     app.setOrganizationName("Atidorem")
@@ -96,6 +92,16 @@ def main(argv: list[str] | None = None) -> int:
     legacy_root = migrate_legacy_data(paths)
     if legacy_root is not None:
         logging.info("已迁移旧数据目录：%s -> %s", legacy_root, paths.root)
+
+    # v0.2 changes the default personality from blue to nebula purple. Treat
+    # the old default as "not explicitly chosen" exactly once.
+    settings = QSettings(str(paths.settings_path), QSettings.IniFormat)
+    if not settings.value("ui/theme_v02_migrated", False):
+        old_theme = str(settings.value("ui/theme", "") or "")
+        if old_theme in {"", "blue"}:
+            settings.setValue("ui/theme", "purple")
+        settings.setValue("ui/theme_v02_migrated", True)
+        settings.sync()
 
     font_family, font_size = load_ui_font(paths.settings_path)
     theme = load_ui_theme(paths.settings_path)

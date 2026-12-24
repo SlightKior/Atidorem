@@ -27,6 +27,8 @@ def test_font_style_sheet_is_configurable() -> None:
 
 def test_theme_presets_are_complete() -> None:
     assert len(THEME_OPTIONS) >= 9
+    assert DEFAULT_THEME == "purple"
+    assert _theme_palette(DEFAULT_THEME)["sidebar"] == "#2B1742"
     roles = (
         "ink",
         "topbar",

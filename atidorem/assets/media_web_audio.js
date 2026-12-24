@@ -181,6 +181,18 @@
     };
   };
   document.addEventListener("click", resume, true);
+  try {
+    if (window.chrome && window.chrome.webview) {
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "F11") {
+          e.preventDefault();
+          window.chrome.webview.postMessage("atidorem-fullscreen-toggle");
+        } else if (e.key === "Escape") {
+          window.chrome.webview.postMessage("atidorem-fullscreen-exit");
+        }
+      }, true);
+    }
+  } catch (e) {}
   setInterval(scan, 700);
   scan();
 })();
